@@ -420,7 +420,8 @@ Write name, description, handling and ideas in ${ar ? 'Egyptian Arabic' : 'Engli
 }
 // ---------- smart search: what a project needs → which categories help (Arabic and English words) ----------
 const NEEDS = [
-  [/model|maquette|mock|3d|ماكيت|موديل|مجسم|نموذج/, ['wood', 'exhibition', 'plastic', 'packaging', 'furniture']],
+  [/paint|drawing|sketch|canvas|art|frame|easel|brush|paper|poster|illustrat|رسم|لوح|لوحة|كانفاس|فن|برواز|إطار|حامل|فرش|ورق|ألوان|الوان|اسكتش|تصوير/, ['art']],
+  [/model|maquette|mock|3d|ماكيت|موديل|مجسم|نموذج/, ['wood', 'art', 'exhibition', 'plastic', 'packaging', 'furniture']],
   [/living|room|interior|home|house|decor|غرفة|ليفنج|ريسبشن|صالة|ديكور|بيت|منزل|داخلي/, ['furniture', 'textile', 'wood', 'electrical']],
   [/furniture|table|chair|desk|shelf|stand|أثاث|ترابيزة|طاولة|كرسي|مكتب|رف|ستاند/, ['furniture', 'wood', 'metal']],
   [/light|lamp|led|electr|robot|arduino|circuit|إضاءة|نور|كشاف|لمبة|روبوت|كهرب|دايرة/, ['electrical', 'metal', 'plastic']],

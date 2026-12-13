@@ -4,6 +4,7 @@
    To move to a cloud database later, replace load()/save() and keep the action API. */
 import { seed } from './seed.js';
 import * as CLOUD from './cloud.js';
+import { migrate, ART_CATEGORY } from './migrate.js';
 
 const KEY = 'reform-db-v1';
 const SESSION = 'reform-session-v1';
@@ -27,7 +28,8 @@ export const CATEGORIES = [
   { id: 'furniture', name: 'Furniture', types: ['Counters', 'Tables', 'Chairs', 'Shelves', 'Display units'] },
   { id: 'electrical', name: 'Lighting & Electrical', types: ['Approved lighting components', 'Approved cables', 'Electrical fixtures'] },
   { id: 'exhibition', name: 'Exhibition Materials', types: ['Backdrops', 'Signage', 'Booth structures', 'Exhibition walls', 'Display units', 'Decorative elements'] },
-  { id: 'packaging', name: 'Packaging', types: ['Cardboard', 'Boxes', 'Protective packaging'] }
+  { id: 'packaging', name: 'Packaging', types: ['Cardboard', 'Boxes', 'Protective packaging'] },
+  ART_CATEGORY
 ];
 export const CONDITIONS = ['New', 'Like new', 'Good', 'Fair', 'Poor'];
 export const INSPECTION = { pending: 'Pending inspection', review: 'Under review', approved: 'Approved', rejected: 'Rejected', restricted: 'Restricted use' };
@@ -49,12 +51,13 @@ const noPasswords = d => { (d.users || []).forEach(u => { delete u.password; });
 function load() {
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
   if (!db || db.version !== 7) { db = noPasswords(seed()); persist(); }
+  if (migrate(db)) persist();
 }
 function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
   catch (e) { return false; }
 }
-let pushTimer = null;
+let pushTimer = null, pendingPush = false;
 export function save() {
   if (!persist()) throw new Error('Storage is full. Remove some photos or reset the demo data.');
   clearTimeout(pushTimer);
@@ -75,12 +78,12 @@ export function resetDemo() { db = noPasswords(seed()); persist(); }
 // Load the shared data and the signed-in account before the first screen is drawn.
 export async function init() {
   const remote = await CLOUD.fetchState();
-  if (remote && remote.data && remote.data.version === 7) { db = noPasswords(remote.data); persist(); }
+  if (remote && remote.data && remote.data.version === 7) { db = noPasswords(remote.data); if (migrate(db)) pendingPush = true; persist(); }
   else load();
   const email = await CLOUD.authEmail();
   if (email) await linkAccount(email); else localStorage.removeItem(SESSION);
-  if (email && !remote) save(); // first signed-in visitor creates the shared document
-  CLOUD.watch(d => { db = noPasswords(d); persist(); window.dispatchEvent(new CustomEvent('reform:remote', { detail: {} })); });
+  if (email && (!remote || pendingPush)) save(); // first signed-in visitor creates (or updates) the shared document
+  CLOUD.watch(d => { db = noPasswords(d); migrate(db); persist(); window.dispatchEvent(new CustomEvent('reform:remote', { detail: {} })); });
 }
 export const isOnline = () => CLOUD.online;
 
@@ -461,7 +464,7 @@ export function submitClaim(u, f) {
 // ---------- Points: reservations are paid in Points; Points are earned from verified records ----------
 export const PICKUP = { hub: 'Hub Pickup', direct: 'Direct Handover' };
 export const WELCOME_POINTS = 100;
-const POINTS_PRICE = { wood: 20, metal: 25, plastic: 20, textile: 10, furniture: 40, electrical: 30, exhibition: 10, packaging: 5 };
+const POINTS_PRICE = { wood: 20, metal: 25, plastic: 20, textile: 10, furniture: 40, electrical: 30, exhibition: 10, packaging: 5, art: 8 };
 export const pointsPrice = m => POINTS_PRICE[m?.category] || 10;
 // Spent = Points held by live reservations and those already collected; cancelled, rejected or expired ones are refunded.
 export function pointsSpent(userId) { return data().claims.filter(c => c.userId === userId && !['rejected', 'cancelled', 'expired'].includes(c.status)).reduce((a, c) => a + (c.points || 0), 0); }
