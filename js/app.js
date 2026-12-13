@@ -9,6 +9,7 @@ import * as VO from './views-loop.js';
 import * as VG from './views-growth.js';
 import * as I18N from './i18n.js';
 import * as SND from './sound.js';
+import { queueWelcome, maybeShowWelcome } from './welcome.js';
 document.addEventListener('click', e => { if (e.target.closest('[data-sound]')) { SND.setEnabled(!SND.enabled()); keepScroll = true; render(); } });
 
 const root = $('#root');
@@ -157,6 +158,7 @@ function render() {
   const page = $('#page');
   if (view.mount) { try { view.mount(page); } catch (e) { console.error(e); toast('This page could not finish loading: ' + e.message, true); } }
   labelTables(page);
+  maybeShowWelcome(u);
   if (!keepScroll) window.scrollTo(0, 0);
   keepScroll = false;
 }
@@ -271,12 +273,12 @@ function renderAuth(path, query) {
     const sync = () => { $('#facRow').hidden = $('#uniRow').hidden = roleSel.value === 'organizer'; $('#orgRow').hidden = roleSel.value !== 'organizer'; $('#sidRow').hidden = roleSel.value !== 'student'; };
     roleSel.addEventListener('change', sync); sync();
     $('#su').addEventListener('change', e => { $('#sf').innerHTML = '<option value="">Choose…</option>' + DB.data().faculties.filter(x => x.universityId === e.target.value).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join(''); });
-    f.addEventListener('submit', async e => { e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true; const v = Object.fromEntries(new FormData(f)); const r = await DB.signup(v); btn.disabled = false; if (r.ok && r.needsConfirm) { f.outerHTML = '<div class="notice info"><b>Check your email.</b><p>We sent you a confirmation link. Open it, then come back and sign in.</p><a class="btn btn-primary" href="#/login" style="margin-top:10px">Go to sign in</a></div>'; } else if (r.ok) { toast('Account created. Welcome to RE:FORM.'); location.hash = '#/'; } else { $('#serr').textContent = r.error; $('#serr').hidden = false; } });
+    f.addEventListener('submit', async e => { e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true; const v = Object.fromEntries(new FormData(f)); const r = await DB.signup(v); btn.disabled = false; if (r.ok && r.needsConfirm) { f.outerHTML = '<div class="notice info"><b>Check your email.</b><p>We sent you a confirmation link. Open it, then come back and sign in.</p><a class="btn btn-primary" href="#/login" style="margin-top:10px">Go to sign in</a></div>'; } else if (r.ok) { queueWelcome(); location.hash = '#/'; } else { $('#serr').textContent = r.error; $('#serr').hidden = false; } });
     return;
   }
   $('#loginForm').addEventListener('submit', async e => {
     e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); const btn = e.target.querySelector('[type=submit]'); btn.disabled = true; const r = await DB.login(v.email, v.password); btn.disabled = false;
-    if (r.ok) { location.hash = '#' + next; } else { $('#lerr').textContent = r.error; $('#lerr').hidden = false; }
+    if (r.ok) { queueWelcome(); location.hash = '#' + next; } else { $('#lerr').textContent = r.error; $('#lerr').hidden = false; }
   });
 }
 function signupForm() {

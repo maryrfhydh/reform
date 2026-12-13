@@ -88,5 +88,31 @@ export function migrate(d) {
     d.counters.EV = Math.max(d.counters.EV || 0, 3); d.counters.BT = Math.max(d.counters.BT || 0, 4); d.counters.RF = Math.max(d.counters.RF || 0, 22);
     d.migrations.artMaterials = true; changed = true;
   }
+  if (!d.migrations.realEvents) {
+    // Real AIU events with a published source. They are over, so their leftovers sit in the Material Hub,
+    // where students can still reserve them. Listed materials stay examples until organizers log real ones.
+    const NOTE = ' Materials listed here are examples until the organizers log the real leftovers.';
+    const REAL = {
+      'EV-0001': { name: 'AIU Job Fair 2026 “Find Your Path”', orgName: 'University Center for Career Development (UCCD)', location: 'AIU campus', start: '2026-05-05', end: '2026-05-05', description: 'Second annual AIU Job Fair, 10am to 4pm, connecting students and graduates with employers.' + NOTE, source: 'https://ti.to/uccd-aiu/aiu-job-fair-2026' },
+      'EV-0002': { name: 'AI Educathon 2026', orgName: 'Alamein International University', location: 'AIU campus', start: '2026-11-28', end: '2026-11-28', description: 'AIU competition for AI-based education solutions.' + NOTE, source: 'https://www.cairo24.com/2528474' },
+      'EV-0003': { name: 'Faculty of Art & Design Graduation Projects Exhibition', orgName: 'Faculty of Art & Design, AIU', location: 'Art & Design gallery, AIU campus', start: '2026-06-01', end: '2026-06-30', description: 'Graduation projects of the Graphic Design & Branding and Interior Design programmes (June 2026).' + NOTE, source: 'https://www.dostor.org/5595358' }
+    };
+    (d.events || []).forEach(e => { const r = REAL[e.id]; if (r) Object.assign(e, r, { universityId: 'UN1', status: 'closed' }); });
+    const since = '2026-12-01', until = '2027-03-31', at = new Date('2026-12-01T09:00:00Z').toISOString();
+    let shelf = 0;
+    (d.materials || []).forEach(m => {
+      if (m.inLibrary || !['approved', 'restricted'].includes(m.inspection?.status)) return;
+      if ((m.routes || []).some(r => r.route !== 'library')) return;
+      const lib = m.category === 'art' ? 'LB-2' : 'LB-1', hub = lib === 'LB-2' ? 'AIU Art & Design Store' : 'AIU Material Hub';
+      const code = 'T-' + 'ABCDEF'[Math.floor(shelf / 6)] + ((shelf % 6) + 1); shelf++;
+      m.inLibrary = { libraryId: lib, since, until, stage: 'stored', shelf: code, receivedAt: at, receivedBy: 'U-0011' };
+      m.location = `${hub}, ${code}`;
+      m.availableDate = since;
+      m.routes = (m.routes || []).concat([{ route: 'library', qty: m.quantity, at, by: 'U-0011', libraryId: lib, note: 'Collected after the event' }]);
+      m.locations = (m.locations || []).concat([{ at, place: m.location }]);
+      m.history = (m.history || []).concat([{ at, by: 'U-0011', action: `Received at ${hub} and stored at ${code}. Available to request.` }]);
+    });
+    d.migrations.realEvents = true; changed = true;
+  }
   return changed;
 }

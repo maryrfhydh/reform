@@ -15,7 +15,7 @@ export function marketplace(ctx) {
   let list = DB.data().materials.filter(m => {
     const ok = ['approved', 'restricted'].includes(m.inspection.status) || (showExpected && ['pending', 'review'].includes(m.inspection.status));
     if (!ok) return false;
-    if (DB.event(m.eventId)?.status === 'closed' && q.avail !== 'all') return false;
+    if (DB.event(m.eventId)?.status === 'closed' && !m.inLibrary && q.avail !== 'all') return false;
     if (term && ![m.id, m.name, m.type, m.description, DB.event(m.eventId)?.name, m.location].join(' ').toLowerCase().includes(term)) return false;
     if (q.cat && m.category !== q.cat) return false;
     if (q.type && m.type !== q.type) return false;
