@@ -114,5 +114,16 @@ export function migrate(d) {
     });
     d.migrations.realEvents = true; changed = true;
   }
+  if (!d.migrations.moreEvents) {
+    // More real events on the AIU campus, each with its published source. No materials are invented for them:
+    // they appear once organizers log what was left.
+    const E = (id, name, orgName, location, start, end, description, source) => ({ id, universityId: 'UN1', name, organizerId: 'U-0002', orgName, location, start, end, description, source, status: 'closed', createdAt: start + 'T08:00:00.000Z', agreement: null, history: [{ at: start + 'T08:00:00.000Z', by: 'U-0002', action: 'Event added from the AIU news page' }] });
+    [
+      E('EV-0004', 'Faculty of Engineering Applied Projects Showcase', 'Faculty of Engineering, AIU', 'AIU campus', '2026-06-15', '2026-06-15', 'Applied student projects that improve campus infrastructure and accessibility for students and people with disabilities (June 2026).', 'https://aiu.edu.eg/faculty-of-engineering-excels-with-innovative-applied-projects-supporting-aius-infrastructure-and-enhancing-accessibility-for-students-and-people-with-disabilities/'),
+      E('EV-0005', 'Joint Meeting of the Councils of Private and National Universities', 'Alamein International University', 'AIU campus', '2026-08-16', '2026-08-16', 'Joint council meeting chaired by the Minister of Higher Education, hosted on the AIU campus.', 'https://aiu.edu.eg/aiu-hosts-joint-meeting-of-the-councils-of-private-and-national-universities-chaired-by-the-minister-of-higher-education/')
+    ].forEach(e => { if (!d.events.some(x => x.id === e.id)) d.events.push(e); });
+    d.counters.EV = Math.max(d.counters.EV || 0, 5);
+    d.migrations.moreEvents = true; changed = true;
+  }
   return changed;
 }
