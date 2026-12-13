@@ -3,6 +3,7 @@
    which checks permissions, validates, records history, sends notifications and saves.
    To move to a cloud database later, replace load()/save() and keep the action API. */
 import { seed } from './seed.js';
+import * as CLOUD from './cloud.js';
 
 const KEY = 'reform-db-v1';
 const SESSION = 'reform-session-v1';
@@ -42,20 +43,46 @@ export const ROUTE = { library: 'Moved to the campus Material Library', owner: '
 
 let db = null;
 
-// ---------- storage ----------
+// ---------- storage: the shared Supabase document, with a copy on this device ----------
+// Passwords live only in Supabase Auth, never in the shared data.
+const noPasswords = d => { (d.users || []).forEach(u => { delete u.password; }); return d; };
 function load() {
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
-  if (!db || db.version !== 7) { db = seed(); persist(); }
+  if (!db || db.version !== 7) { db = noPasswords(seed()); persist(); }
 }
 function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
   catch (e) { return false; }
 }
+let pushTimer = null;
 export function save() {
   if (!persist()) throw new Error('Storage is full. Remove some photos or reset the demo data.');
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushNow, 250);
+}
+async function pushNow() {
+  const r = await CLOUD.pushState(db);
+  if (r === 'conflict') {
+    // Someone else saved first: take their version so nobody's change is lost, and tell the page.
+    const remote = await CLOUD.fetchState();
+    if (remote) { db = noPasswords(remote.data); persist(); }
+    window.dispatchEvent(new CustomEvent('reform:remote', { detail: { conflict: true } }));
+  }
 }
 export function data() { if (!db) load(); return db; }
-export function resetDemo() { db = seed(); persist(); }
+export function resetDemo() { db = noPasswords(seed()); persist(); }
+
+// Load the shared data and the signed-in account before the first screen is drawn.
+export async function init() {
+  const remote = await CLOUD.fetchState();
+  if (remote && remote.data && remote.data.version === 7) { db = noPasswords(remote.data); persist(); }
+  else load();
+  const email = await CLOUD.authEmail();
+  if (email) await linkAccount(email); else localStorage.removeItem(SESSION);
+  if (email && !remote) save(); // first signed-in visitor creates the shared document
+  CLOUD.watch(d => { db = noPasswords(d); persist(); window.dispatchEvent(new CustomEvent('reform:remote', { detail: {} })); });
+}
+export const isOnline = () => CLOUD.online;
 
 const now = () => new Date().toISOString();
 const clean = s => String(s == null ? '' : s).trim();
@@ -98,22 +125,41 @@ export function currentUser() {
   const u = id ? user(id) : null;
   return u && u.active !== false ? u : null;
 }
-export function login(email, password) {
-  const u = data().users.find(x => x.email.toLowerCase() === clean(email).toLowerCase());
-  if (!u || u.password !== password) return fail('Email or password is incorrect.');
-  if (u.active === false) return fail('This account is disabled. Ask an administrator.');
-  localStorage.setItem(SESSION, u.id);
-  audit(u, 'login', u.id);
-  save();
+// The signed-in Supabase account becomes the RE:FORM profile with the same email.
+// A profile filled in at sign-up but waiting for email confirmation is created on the first sign-in.
+const PENDING = 'reform-pending-profile';
+async function linkAccount(email) {
+  email = clean(email).toLowerCase();
+  let u = data().users.find(x => x.email.toLowerCase() === email);
+  if (!u) {
+    let p = null; try { p = JSON.parse(localStorage.getItem(PENDING)); } catch (e) { }
+    if (p && p.email === email) { u = makeProfile(p); localStorage.removeItem(PENDING); }
+  }
+  if (!u) { localStorage.removeItem(SESSION); return fail('This account has no RE:FORM profile yet. Create an account first.'); }
+  if (u.active === false) { localStorage.removeItem(SESSION); return fail('This account is disabled. Ask an administrator.'); }
+  localStorage.setItem(SESSION, u.id); sessionStorage.removeItem(GUEST);
   return { ok: true, user: u };
 }
-export function logout() { localStorage.removeItem(SESSION); sessionStorage.removeItem(GUEST); }
+export async function login(email, password) {
+  const r = await CLOUD.authSignIn(clean(email), password);
+  if (!r.ok) return r;
+  const l = await linkAccount(r.email);
+  if (!l.ok) { await CLOUD.authSignOut(); return l; }
+  audit(l.user, 'login', l.user.id); save();
+  return l;
+}
+export async function logout() { localStorage.removeItem(SESSION); sessionStorage.removeItem(GUEST); await CLOUD.authSignOut(); }
 // Guests can look around (materials, events, projects) but cannot reserve or post anything until they sign up.
 const GUEST = 'reform-guest';
 export const GUEST_USER = Object.freeze({ id: 'guest', role: 'guest', name: 'Guest', email: '', active: true });
 export function startGuest() { localStorage.removeItem(SESSION); sessionStorage.setItem(GUEST, '1'); }
 export const isGuest = () => !currentUser() && sessionStorage.getItem(GUEST) === '1';
-export function signup({ name, email, password, role, facultyId, org, universityId, studentId }) {
+function makeProfile({ name, email, role, facultyId, org, universityId, studentId }) {
+  const u = { id: nextId('U'), name, email, role, universityId: role === 'organizer' ? null : universityId, facultyId: role === 'organizer' ? null : facultyId, org: role === 'organizer' ? clean(org) : null, studentId: role === 'student' ? studentId : null, active: true, joined: now() };
+  data().users.push(u); audit(u, 'signup', u.id, role); save();
+  return u;
+}
+export async function signup({ name, email, password, role, facultyId, org, universityId, studentId }) {
   const d = data();
   name = clean(name); email = clean(email).toLowerCase();
   if (name.length < 2) return fail('Enter your full name.');
@@ -127,11 +173,16 @@ export function signup({ name, email, password, role, facultyId, org, university
   const sid = clean(studentId);
   if (role === 'student' && !/^[A-Za-z0-9-]{4,20}$/.test(sid)) return fail('Enter your student ID (4 to 20 letters or digits).');
   if (role === 'student' && d.users.some(u => u.studentId === sid && u.universityId === universityId)) return fail('This student ID is already registered at your university.');
-  const u = { id: nextId('U'), name, email, password, role, universityId: role === 'organizer' ? null : universityId, facultyId: role === 'organizer' ? null : facultyId, org: role === 'organizer' ? clean(org) : null, studentId: role === 'student' ? sid : null, active: true, joined: now() };
-  d.users.push(u);
-  audit(u, 'signup', u.id, role);
-  save();
-  localStorage.setItem(SESSION, u.id);
+  const profile = { name, email, role, facultyId, org, universityId, studentId: sid };
+  const r = await CLOUD.authSignUp(email, password);
+  if (!r.ok) return fail(/registered|already/i.test(r.error) ? 'An account with this email already exists.' : r.error);
+  if (r.needsConfirm) {
+    // Supabase sends a confirmation email; the profile is created on the first sign-in after confirming.
+    localStorage.setItem(PENDING, JSON.stringify(profile));
+    return { ok: true, needsConfirm: true };
+  }
+  const u = makeProfile(profile);
+  localStorage.setItem(SESSION, u.id); sessionStorage.removeItem(GUEST);
   return { ok: true, user: u };
 }
 
@@ -879,8 +930,9 @@ export function addType(u, catId, name) {
 }
 export function updateProfile(u, f) {
   const name = clean(f.name); if (name.length < 2) return fail('Enter your name.');
+  if (f.password && String(f.password).length < 6) return fail('Use at least 6 characters for the password.');
   u.name = name; u.bio = clean(f.bio); u.phone = clean(f.phone);
-  if (f.password) { if (String(f.password).length < 6) return fail('Use at least 6 characters for the password.'); u.password = f.password; }
+  if (f.password) CLOUD.authChangePassword(String(f.password)); // stored by Supabase Auth only
   save(); return { ok: true };
 }
 

@@ -112,6 +112,7 @@
   }
   document.getElementById('lang').addEventListener('click', () => { lang = lang === 'ar' ? 'en' : 'ar'; localStorage.setItem(KEY, lang); render(); });
   render();
+  DB.init().then(render).catch(() => {}); // refresh the materials list from the shared data
   const bg = document.getElementById('bg'), links = document.getElementById('links');
   bg.addEventListener('click', () => { const o = links.classList.toggle('open'); bg.setAttribute('aria-expanded', o); });
   links.addEventListener('click', () => links.classList.remove('open'));

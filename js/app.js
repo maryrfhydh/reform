@@ -228,8 +228,7 @@ function wireShell(u) {
     setTimeout(() => document.addEventListener('click', close));
     $('.menu').addEventListener('click', e => {
       const s = e.target.closest('[data-switch]');
-      if (s) { DB.logout(); const r = DB.login(s.dataset.switch, 'demo1234'); menuOpen = false; if (r.ok) { toast(`Signed in as ${r.user.name} (${DB.ROLES[r.user.role].label})`); location.hash = '#/'; render(); } else toast(r.error, true); }
-      if (e.target.id === 'logout') { DB.logout(); menuOpen = false; location.hash = '#/login'; }
+      if (e.target.id === 'logout') { menuOpen = false; DB.logout().finally(() => { location.hash = '#/login'; render(); }); }
     });
   }
 }
@@ -272,14 +271,13 @@ function renderAuth(path, query) {
     const sync = () => { $('#facRow').hidden = $('#uniRow').hidden = roleSel.value === 'organizer'; $('#orgRow').hidden = roleSel.value !== 'organizer'; $('#sidRow').hidden = roleSel.value !== 'student'; };
     roleSel.addEventListener('change', sync); sync();
     $('#su').addEventListener('change', e => { $('#sf').innerHTML = '<option value="">Choose…</option>' + DB.data().faculties.filter(x => x.universityId === e.target.value).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join(''); });
-    f.addEventListener('submit', e => { e.preventDefault(); const v = Object.fromEntries(new FormData(f)); const r = DB.signup(v); if (r.ok) { toast('Account created. Welcome to RE:FORM.'); location.hash = '#/'; } else { $('#serr').textContent = r.error; $('#serr').hidden = false; } });
+    f.addEventListener('submit', async e => { e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true; const v = Object.fromEntries(new FormData(f)); const r = await DB.signup(v); btn.disabled = false; if (r.ok && r.needsConfirm) { f.outerHTML = '<div class="notice info"><b>Check your email.</b><p>We sent you a confirmation link. Open it, then come back and sign in.</p><a class="btn btn-primary" href="#/login" style="margin-top:10px">Go to sign in</a></div>'; } else if (r.ok) { toast('Account created. Welcome to RE:FORM.'); location.hash = '#/'; } else { $('#serr').textContent = r.error; $('#serr').hidden = false; } });
     return;
   }
-  $('#loginForm').addEventListener('submit', e => {
-    e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); const r = DB.login(v.email, v.password);
+  $('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); const btn = e.target.querySelector('[type=submit]'); btn.disabled = true; const r = await DB.login(v.email, v.password); btn.disabled = false;
     if (r.ok) { location.hash = '#' + next; } else { $('#lerr').textContent = r.error; $('#lerr').hidden = false; }
   });
-  root.querySelectorAll('[data-demo]').forEach(b => b.addEventListener('click', () => { const r = DB.login(b.dataset.demo, 'demo1234'); if (result(r, `Signed in as ${r.user && r.user.name}`)) location.hash = '#' + next; }));
 }
 function signupForm() {
   const facs = DB.data().faculties;
@@ -326,4 +324,11 @@ function renderPublic(route) {
 
 window.addEventListener('hashchange', () => { menuOpen = false; render(); });
 window.addEventListener('storage', e => { if (e.key && e.key.startsWith('reform-')) render(); }); // keeps several open tabs in sync
-render();
+// Someone else saved: redraw with the new shared data, unless the user is typing in a form right now.
+window.addEventListener('reform:remote', e => {
+  if (e.detail && e.detail.conflict) toast('Someone else updated this at the same moment. The latest data is loaded; please check and try again.', true);
+  const busy = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) || document.querySelector('.modal-back, dialog[open]');
+  if (!busy) refreshKeep();
+});
+root.innerHTML = '<div style="display:grid;place-items:center;min-height:100vh;font-family:sans-serif;color:#5B5F7E">Loading RE:FORM…</div>';
+DB.init().catch(e => console.warn(e)).finally(render);
