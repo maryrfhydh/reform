@@ -1,0 +1,11 @@
+﻿{
+  "name": "RE:FORM",
+  "short_name": "RE:FORM",
+  "description": "Pre-planned material reuse and circular resource management for university events.",
+  "start_url": "./app.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F5F8",
+  "theme_color": "#14162B",
+  "icons": [{ "src": "assets/logo-mark.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

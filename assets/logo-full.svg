@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 130" role="img" aria-label="RE:FORM by Team Imtidad">
+  <g transform="translate(5,5)">
+    <path d="M34 8h70a8 8 0 0 1 8 8v88a8 8 0 0 1-8 8H34L8 86V34z" fill="#FFD400"/>
+    <circle cx="22" cy="60" r="5.5" fill="#14162B"/>
+    <rect x="44" y="24" width="26" height="26" rx="4" fill="#14162B"/>
+    <circle cx="57" cy="83" r="13" fill="#2B3BFF"/>
+    <path d="M76 37c22 0 26 46-2 46" fill="none" stroke="#FF4FA3" stroke-width="7" stroke-linecap="round"/>
+    <path d="M83 74l-9 9 9 9" fill="none" stroke="#FF4FA3" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="140" y="80" font-family="'Archivo Black','Arial Black',Impact,sans-serif" font-weight="900" font-size="58" fill="#14162B">RE<tspan fill="#FF4FA3">:</tspan>FORM</text>
+  <text x="142" y="112" font-family="Arial,sans-serif" font-weight="700" font-size="17" fill="#3A3D5C">Team Imtidad</text>
+  <text x="262" y="113" font-family="'Alexandria','Segoe UI',Tahoma,sans-serif" font-weight="700" font-size="19" fill="#2B3BFF">امتداد</text>
+</svg>

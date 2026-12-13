@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="RE:FORM">
+  <!-- A claim tag. Inside: the part (square) handed to its next user (circle). The arrow leaves and returns: the part's life extends — امتداد. -->
+  <path d="M34 8h70a8 8 0 0 1 8 8v88a8 8 0 0 1-8 8H34L8 86V34z" fill="#FFD400"/>
+  <circle cx="22" cy="60" r="5.5" fill="#14162B"/>
+  <rect x="44" y="24" width="26" height="26" rx="4" fill="#14162B"/>
+  <circle cx="57" cy="83" r="13" fill="#2B3BFF"/>
+  <path d="M76 37c22 0 26 46-2 46" fill="none" stroke="#FF4FA3" stroke-width="7" stroke-linecap="round"/>
+  <path d="M83 74l-9 9 9 9" fill="none" stroke="#FF4FA3" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
