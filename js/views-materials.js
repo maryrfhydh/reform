@@ -356,8 +356,26 @@ export function inspectModal(ctx, m) {
 // ---------- AI: suggest the material record from a photo (Claude, through the artifact's "sample" capability) ----------
 // Shown only where the viewer can send images to Claude. Every value Claude returns is checked against the
 // app's own lists before it touches the form, and the organizer reviews everything before submitting.
+// AI source: Claude when the page runs inside Claude, otherwise the site's own /api/ai (Google Gemini, free tier).
+// Both expose the same small interface: json(prompt, { images }) and limits().
+let geminiReady = null;
 async function aiSample() {
-  try { return window.claude?.use ? await window.claude.use('sample') : null; } catch (e) { return null; }
+  try { if (window.claude?.use) { const s = await window.claude.use('sample'); if (s) return s; } } catch (e) { }
+  if (geminiReady === null) geminiReady = fetch('api/ai', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => !!(j && j.enabled)).catch(() => false);
+  if (!(await geminiReady)) return null;
+  const toB64 = b => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(b); });
+  const json = async (prompt, opts = {}) => {
+    const img = opts.images && opts.images[0];
+    const body = { prompt };
+    if (img) body.image = { data: await toB64(img), mime: img.type || 'image/jpeg' };
+    let r;
+    try { r = await fetch('api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { throw { code: 'upstream_error' }; }
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.ok) throw { code: (j && j.error) || 'upstream_error' };
+    return j.value;
+  };
+  return { json, limits: async () => ({ images: { maxCount: 1 } }) };
 }
 // Decode locally: the page's network is blocked, so no fetch() even for data: URLs.
 const dataUrlToBlob = async url => {
